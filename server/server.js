@@ -4,6 +4,8 @@ const XLSX = require("xlsx");
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
+const jwt = require("jsonwebtoken");
+const JWT_SECRET = "meri-seekhne-wali-secret-key-123";
 
 const FILE = path.join(__dirname, "users.xlsx");
 const app = express();
@@ -91,7 +93,7 @@ app.post("/signup", async (req, res) => {
   }
 });
 
-/* ---------- LOGIN ---------- */
+/* /* ---------- LOGIN ---------- */
 app.post("/login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
@@ -116,11 +118,40 @@ app.post("/login", async (req, res) => {
       return res.status(401).json({ message: "Password galat hai" });
     }
 
-    res.json({ message: "Login kamyab!", email: user.email });
+    const token = jwt.sign({ email: user.email }, JWT_SECRET, {
+      expiresIn: "1h",
+    });
+
+    res.json({ message: "Login kamyab!", email: user.email, token });
   } catch (err) {
     console.error("Login error:", err);
     res.status(500).json({ message: "Server mein koi masla aa gaya." });
   }
+});
+
+/* ---------- Token check (middleware) ---------- */
+function authRequired(req, res, next) {
+  // Frontend header mein bhejega: Authorization: Bearer <token>
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : null;
+
+  if (!token) {
+    return res.status(401).json({ message: "Token nahi mila. Pehle login karein." });
+  }
+
+  try {
+    req.user = jwt.verify(token, JWT_SECRET); // galat ya expire ho to error
+    next();
+  } catch {
+    return res
+      .status(401)
+      .json({ message: "Token galat ya expire ho chuka hai. Dobara login karein." });
+  }
+}
+
+/* ---------- Protected route ---------- */
+app.get("/me", authRequired, (req, res) => {
+  res.json({ email: req.user.email });
 });
 
 /* ---------- Crash protection ---------- */
