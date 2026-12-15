@@ -30,3 +30,4 @@ node_modules
 server/node_modules
 server/users.xlsx
 .env
+~$*
